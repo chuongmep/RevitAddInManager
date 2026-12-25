@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="Quick MSI Builder"
     Width="580"
-    Height="710"
+    Height="840"
     MinWidth="520"
     MinHeight="560"
     Icon="Resources/dev.ico"
@@ -113,6 +113,8 @@
             VerticalScrollBarVisibility="Auto">
             <Grid>
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -372,6 +374,40 @@
                             Style="{StaticResource ClearButton}" />
                     </StackPanel>
                 </Grid>
+
+                <!--  Package contents  -->
+                <Border
+                    Grid.Row="13"
+                    Grid.ColumnSpan="3"
+                    Style="{StaticResource Section}">
+                    <Grid>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Package contents" />
+                        <TextBlock
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom"
+                            Style="{StaticResource HintText}"
+                            Text="Everything next to the DLL, minus Revit's own assemblies" />
+                    </Grid>
+                </Border>
+
+                <Border
+                    Grid.Row="14"
+                    Grid.ColumnSpan="3"
+                    Style="{StaticResource GroupBox}">
+                    <StackPanel>
+                        <CheckBox
+                            x:Name="chkIncludeSymbols"
+                            Margin="0,3"
+                            Checked="OnIncludeSymbolsChanged"
+                            Content="Include debug symbols (.pdb)"
+                            Unchecked="OnIncludeSymbolsChanged" />
+                        <TextBlock
+                            x:Name="txtPayloadSummary"
+                            Margin="0,4,0,0"
+                            Style="{StaticResource HintText}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
             </Grid>
         </ScrollViewer>
 

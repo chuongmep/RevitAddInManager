@@ -89,7 +89,29 @@ Release build straight out of `bin`).
 CLI project for the shared `BuildHistoryStore` type, prefills the form from the latest release of the
 selected assembly and exposes the older ones through the **Previous release** picker.
 
-## 7. Tests
+The same history backs the overlap warning: `BuildHistoryStore.FindOverlapping` looks up earlier
+releases of the same assembly **name** (wherever the DLL was built) whose Revit years overlap the
+ticked ones without being the same set. See *Product identity* in `ARCHITECTURE.md` for why.
+
+## 7. Packaging rules and CLI arguments
+
+`PayloadRules` is the single place that decides what ships (`IsExcluded`, `Scan`); the CLI's
+`CreatePayload`, its log line and the UI's **Package contents** summary all call it, so what the user
+sees is what gets packaged. Revit assemblies are always excluded; `.pdb` files only when
+`include_symbols` is off.
+
+The CLI takes positional arguments; the UI always passes all ten:
+
+```
+QuickMsiBuilder.CLI <dll_path> [version] [author] [description] [icon_path] [bg_image_path]
+                    [revit_years] [class_names] [addin_type] [include_symbols]
+```
+
+`include_symbols` accepts `true`, `yes` or `1`; anything else (or nothing) leaves `.pdb` files out.
+When calling the CLI from Windows PowerShell 5.1, note that it drops empty `""` arguments, which
+shifts every later position - pass the whole argument string to `Start-Process` instead.
+
+## 8. Tests
 
 ```bash
 dotnet test QuickMsiBuilder/QuickMsiBuilder.Tests/QuickMsiBuilder.Tests.csproj

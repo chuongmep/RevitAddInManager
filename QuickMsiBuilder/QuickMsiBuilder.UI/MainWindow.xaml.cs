@@ -211,12 +211,48 @@ namespace QuickMsiBuilder.UI
             {
                 txtAssemblyName.Text = "No assembly selected";
                 txtAssemblyPath.Text = "Choose the add-in assembly to package.";
+                UpdatePayloadSummary();
                 return;
             }
 
             txtAssemblyName.Text = Path.GetFileNameWithoutExtension(dllPath);
             txtAssemblyPath.Text = dllPath;
             txtAssemblyPath.ToolTip = dllPath;
+            UpdatePayloadSummary();
+        }
+
+        private bool IncludeSymbols
+        {
+            get { return chkIncludeSymbols.IsChecked == true; }
+        }
+
+        /// <summary>The files the CLI would package right now, with the same rules it applies.</summary>
+        private PayloadSummary ScanPayload()
+        {
+            var folder = string.IsNullOrEmpty(_dllPath) ? null : Path.GetDirectoryName(_dllPath);
+            if (string.IsNullOrEmpty(folder)) return new PayloadSummary();
+
+            return PayloadRules.Scan(folder, Path.Combine(folder, "InstallerOutput"), IncludeSymbols);
+        }
+
+        private void UpdatePayloadSummary()
+        {
+            if (txtPayloadSummary == null) return;
+
+            if (string.IsNullOrEmpty(_dllPath) || !File.Exists(_dllPath))
+            {
+                txtPayloadSummary.Text = string.Empty;
+                return;
+            }
+
+            var summary = ScanPayload();
+            txtPayloadSummary.Text = "Will package " + summary.Describe() + "."
+                + (summary.IsLarge ? " This is a lot for one add-in - is the DLL in a shared build folder?" : string.Empty);
+        }
+
+        private void OnIncludeSymbolsChanged(object sender, RoutedEventArgs e)
+        {
+            UpdatePayloadSummary();
         }
 
         private void ExtractMetadata(string dllPath)
@@ -423,7 +459,7 @@ namespace QuickMsiBuilder.UI
                 return;
             }
 
-            if (!ConfirmRevitAssemblies()) return;
+            if (!ConfirmLargePayload()) return;
             if (!ConfirmOverlappingReleases(revitYears)) return;
             if (!ConfirmOptionalFile(txtIconPath.Text, "icon")) return;
             if (!ConfirmOptionalFile(txtBgPath.Text, "background image")) return;
@@ -446,7 +482,8 @@ namespace QuickMsiBuilder.UI
                 txtBgPath.Text,
                 revitYears,
                 classNames,
-                addinType);
+                addinType,
+                IncludeSymbols ? "true" : "false");
 
             btnBuild.IsEnabled = false;
             txtStatus.Text = "Building MSI for Revit " + revitYears.Replace(",", ", ") + "...";
@@ -486,21 +523,22 @@ namespace QuickMsiBuilder.UI
         }
 
         /// <summary>
-        /// A build folder often carries copies of the Revit API assemblies. Shipping those into the
-        /// Revit Addins folder can make Revit load the wrong build of its own API, so it is worth
-        /// one question before it ends up in a package.
+        /// Everything next to the DLL is packaged, so a DLL picked from a shared build folder (or
+        /// Downloads) drags unrelated files along. Revit's own assemblies are already left out;
+        /// past PayloadRules' size limits, ask before building.
         /// </summary>
-        private bool ConfirmRevitAssemblies()
+        private bool ConfirmLargePayload()
         {
-            var found = PayloadRules.FindRevitAssemblies(Path.GetDirectoryName(_dllPath));
-            if (found.Count == 0) return true;
+            var summary = ScanPayload();
+            if (!summary.IsLarge) return true;
 
+            var folder = Path.GetDirectoryName(_dllPath);
             var answer = MessageBox.Show(this,
-                "These assemblies are provided by Revit and normally must not ship with an add-in:"
-                + Environment.NewLine + Environment.NewLine
-                + string.Join(Environment.NewLine, found.ToArray())
-                + Environment.NewLine + Environment.NewLine
-                + "Set Copy Local to False for them and rebuild, or continue to package them anyway.",
+                string.Format("This package would hold {0} from:{1}{2}{1}{1}"
+                              + "Everything next to the DLL, including subfolders, is packaged. If the folder is "
+                              + "shared with other projects, build the add-in into its own folder first."
+                              + "{1}{1}Build anyway?",
+                    summary.Describe(), Environment.NewLine, folder),
                 Title, MessageBoxButton.OKCancel, MessageBoxImage.Warning);
 
             return answer == MessageBoxResult.OK;

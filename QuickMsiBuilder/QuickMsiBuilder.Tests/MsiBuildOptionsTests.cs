@@ -60,6 +60,7 @@ namespace QuickMsiBuilder.Tests
             Assert.Equal(MsiBuildOptions.DefaultAuthor, options.Author);
             Assert.Equal(RevitAddinType.Command, options.AddinType);
             Assert.Equal("Contoso.Revit.Command", options.EntriesText);
+            Assert.False(options.IncludeSymbols);
         }
 
         [Fact]
@@ -70,16 +71,31 @@ namespace QuickMsiBuilder.Tests
 
             var args = new[]
             {
-                _dllPath, "2.5.1", "Contoso Ltd", "My add-in", "", "", "2026", "Contoso.App", "Application"
+                _dllPath, "2.5.1", "Contoso Ltd", "My add-in", "", "", "2026", "Contoso.App", "Application", "true"
             };
 
             Assert.True(MsiBuildOptions.TryParse(args, out options, out error));
+            Assert.True(options.IncludeSymbols);
             Assert.Equal("2.5.1", options.Version);
             Assert.Equal("Contoso Ltd", options.Author);
             Assert.Equal("My add-in", options.Description);
             Assert.Equal(new[] { "2026" }, options.RevitYears.ToArray());
             Assert.Equal("Contoso.App", options.EntriesText);
             Assert.Equal(RevitAddinType.Application, options.AddinType);
+        }
+
+        [Theory]
+        [InlineData("true", true)]
+        [InlineData("TRUE", true)]
+        [InlineData("yes", true)]
+        [InlineData("1", true)]
+        [InlineData("false", false)]
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        [InlineData("maybe", false)]
+        public void ParseFlag_AcceptsOnlyExplicitYes(string value, bool expected)
+        {
+            Assert.Equal(expected, MsiBuildOptions.ParseFlag(value));
         }
 
         [Fact]

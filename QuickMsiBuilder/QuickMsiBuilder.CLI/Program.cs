@@ -137,18 +137,19 @@ namespace QuickMsiBuilder.CLI
             AddinManifest.Create(options).Save(addinFilePath);
             log.Debug("Generated manifest: {0}", addinFilePath);
 
-            LogPayload(assemblyDir, outputDir, log);
+            LogPayload(assemblyDir, outputDir, options.IncludeSymbols, log);
 
             // One InstallDir at the Addins root with a child folder per selected Revit release,
             // the same layout the Revit Add-in Manager installer itself uses. Everything sitting
-            // next to the assembly is packaged, so add-ins with their own dependencies install
+            // next to the assembly is packaged (minus what PayloadRules leaves out: Revit's own
+            // assemblies and, unless asked for, .pdb files), so add-ins with their own dependencies install
             // complete; the folder keeps the assembly name to avoid clashing with other add-ins.
             var yearDirs = options.RevitYears
                 // A fresh entity tree per year: WixSharp entities carry parent state, so the same
                 // instance must not be attached to two directories.
                 .Select(year => (WixEntity)new Dir(year,
                     new WixSharp.File(addinFilePath),
-                    CreatePayload(assemblyName, assemblyDir, outputDir)))
+                    CreatePayload(assemblyName, assemblyDir, outputDir, options.IncludeSymbols)))
                 .ToArray();
 
             // The upgrade code is tied to the add-in and its set of years: rebuilding the same set
@@ -204,12 +205,14 @@ namespace QuickMsiBuilder.CLI
         /// every run. The tree is walked by hand because WixSharp's Files only filters file names,
         /// which would still leave an empty InstallerOutput folder on the user machine.
         /// </summary>
-        static Dir CreatePayload(string name, string sourceDir, string outputDir)
+        static Dir CreatePayload(string name, string sourceDir, string outputDir, bool includeSymbols)
         {
             var entities = new List<WixEntity>();
 
             foreach (var file in Directory.GetFiles(sourceDir))
             {
+                // Same rules as PayloadRules.Scan, so the log and the UI show what really ships.
+                if (PayloadRules.IsExcluded(file, includeSymbols)) continue;
                 entities.Add(new WixSharp.File(file));
             }
 
@@ -217,7 +220,7 @@ namespace QuickMsiBuilder.CLI
             {
                 if (IsSameDirectory(directory, outputDir)) continue;
 
-                var child = CreatePayload(Path.GetFileName(directory), directory, outputDir);
+                var child = CreatePayload(Path.GetFileName(directory), directory, outputDir, includeSymbols);
                 if (child != null) entities.Add(child);
             }
 
@@ -232,43 +235,23 @@ namespace QuickMsiBuilder.CLI
                 StringComparison.OrdinalIgnoreCase);
         }
 
-        static IEnumerable<string> EnumeratePayload(string assemblyDir, string outputDir)
+        static void LogPayload(string assemblyDir, string outputDir, bool includeSymbols, NLog.Logger log)
         {
-            return Directory.GetFiles(assemblyDir, "*", SearchOption.AllDirectories)
-                .Where(path => !IsInside(path, outputDir));
-        }
+            var summary = PayloadRules.Scan(assemblyDir, outputDir, includeSymbols);
 
-        static bool IsInside(string path, string directory)
-        {
-            var prefix = directory.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            return Path.GetFullPath(path).StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
-        }
+            log.Info("Packaging {0} from {1}", summary.Describe(), assemblyDir);
 
-        static void LogPayload(string assemblyDir, string outputDir, NLog.Logger log)
-        {
-            var files = EnumeratePayload(assemblyDir, outputDir).ToList();
-            long bytes = 0;
-            foreach (var file in files)
+            foreach (var revitAssembly in summary.ExcludedRevitAssemblies)
             {
-                try
-                {
-                    bytes += new FileInfo(file).Length;
-                }
-                catch
-                {
-                    // A file we cannot stat is still packaged; the size is only informational.
-                }
+                log.Warn("  {0} is provided by Revit and was left out of the package.", revitAssembly);
             }
 
-            log.Info("Packaging {0} file(s), {1:N1} MB, from {2}",
-                files.Count, bytes / 1024d / 1024d, assemblyDir);
-
-            foreach (var revitAssembly in PayloadRules.FindRevitAssemblies(assemblyDir))
+            if (summary.IsLarge)
             {
-                log.Warn("  {0} is provided by Revit and should not be packaged with an add-in.", revitAssembly);
+                log.Warn("  The package is large; check that the assembly is not sitting in a shared build folder.");
             }
 
-            foreach (var file in files) log.Debug("  packaged: {0}", file.Substring(assemblyDir.Length).TrimStart(Path.DirectorySeparatorChar));
+            foreach (var file in summary.Files) log.Debug("  packaged: {0}", file.Substring(assemblyDir.Length).TrimStart(Path.DirectorySeparatorChar));
         }
     }
 }

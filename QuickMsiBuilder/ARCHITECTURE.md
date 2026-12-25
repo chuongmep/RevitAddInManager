@@ -24,8 +24,11 @@ The Quick MSI Builder is a decoupled, lightweight tool designed to automate the 
     *   Prefills from the previous release of the same assembly and offers a **Previous release**
         picker to restore any earlier build. The Revit release the builder was launched from always
         stays ticked, so an old history entry cannot silently drop the version being worked on.
+    *   **Package contents** shows what will ship (file count, size, what is left out) and has an
+        **Include debug symbols (.pdb)** switch.
     *   Validates before spending a build: the version against the MSI limits, at least one entry
-        point, at least one Revit version, and a confirmation when an icon or background is missing.
+        point, at least one Revit version, and a confirmation when an icon or background is missing,
+        when the package is unusually large, or when its Revit years overlap an earlier release's.
     *   Runs the CLI, reports the real result in a short dialog with **Open folder** / **Open log**.
 
 3.  **QuickMsiBuilder.CLI**:
@@ -50,8 +53,19 @@ The Quick MSI Builder is a decoupled, lightweight tool designed to automate the 
 ## What goes into the package
 
 Everything sitting next to the target assembly, subfolders included, so an add-in with its own
-dependencies installs complete. The `InstallerOutput` folder the builder writes into is excluded -
-packaging it would swallow the previous MSI and grow the package on every run.
+dependencies installs complete. `PayloadRules` decides what is left out, and the CLI, its log and the
+UI's **Package contents** line all use the same rules:
+
+*   The `InstallerOutput` folder the builder writes into - packaging it would swallow the previous
+    MSI and grow the package on every run.
+*   Assemblies Revit provides (`RevitAPI.dll`, `RevitAPIUI.dll`, `AdWindows.dll`, ...), always.
+    A build folder with Copy Local left on carries them, and shipping them into `Addins` can make
+    Revit load the wrong build of its own API.
+*   `.pdb` files, unless **Include debug symbols** is ticked (CLI argument `include_symbols`).
+
+Because the whole folder is packaged, the DLL should sit in a folder of its own. The UI shows the
+file count and size before building and asks for confirmation above 200 files or 100 MB, which
+usually means a shared build folder (or Downloads) was picked.
 
 The payload is installed into a subfolder named after the assembly so it cannot collide with other
 add-ins sharing the Revit `Addins` directory:
@@ -73,8 +87,19 @@ add-ins sharing the Revit `Addins` directory:
 
 ## Product identity
 
-The MSI `UpgradeCode` is derived from the assembly name alone, so rebuilding an add-in - even for a
-different set of Revit years - upgrades the existing install instead of stacking a second product.
+The MSI `UpgradeCode` is derived from the assembly name **plus the sorted set of Revit years**
+(`AddinManifest.CreateUpgradeCode`):
+
+*   Rebuilding the same add-in for the same years (any version) upgrades the existing install in place.
+*   A package for another set of years is a separate product and installs beside it. This matters
+    because each Revit generation usually needs its own build of the DLL (`net48` up to 2024, `net8`
+    for 2025-2026, `net10` for 2027): keyed on the name alone, installing the 2027 package would
+    major-upgrade, and so uninstall, the 2025-2026 one.
+*   Year sets that **overlap** (2025-2026, then 2025-2027) are two products writing the same year
+    folder, and uninstalling either removes that year's files. The UI warns before such a build
+    (`BuildHistoryStore.FindOverlapping`, matched by assembly name). Keep one fixed set of years per
+    package, or uninstall the earlier package first.
+
 Each manifest `ClientId` is derived from assembly name plus class name, so it stays stable across
 releases and unique per entry point.
 

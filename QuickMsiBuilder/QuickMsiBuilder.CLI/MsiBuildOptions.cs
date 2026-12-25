@@ -19,9 +19,10 @@ namespace QuickMsiBuilder.CLI
     public class MsiBuildOptions
     {
         public const string Usage =
-            "Usage: QuickMsiBuilder.CLI <dll_path> [version] [author] [description] [icon_path] [bg_image_path] [revit_years] [class_names] [addin_type]\r\n" +
+            "Usage: QuickMsiBuilder.CLI <dll_path> [version] [author] [description] [icon_path] [bg_image_path] [revit_years] [class_names] [addin_type] [include_symbols]\r\n" +
             "       revit_years  one or more years, e.g. \"2024\" or \"2024,2025,2026\".\r\n" +
             "       class_names  one or more entry points; leave empty to package every command in the assembly.\r\n" +
+            "       include_symbols  \"true\" to ship .pdb files; they are left out by default.\r\n" +
             "       version defaults to the assembly version, author to the Windows account name.";
 
         public string DllPath { get; private set; }
@@ -31,6 +32,9 @@ namespace QuickMsiBuilder.CLI
         public string IconPath { get; private set; }
         public string BackgroundImagePath { get; private set; }
         public List<string> RevitYears { get; private set; }
+
+        /// <summary>Ship .pdb files next to the assembly. Off unless asked for.</summary>
+        public bool IncludeSymbols { get; private set; }
 
         /// <summary>
         /// Every entry point that goes into the manifest. A Revit add-in usually exposes several
@@ -108,6 +112,7 @@ namespace QuickMsiBuilder.CLI
                 Description = Fallback(Get(args, 3), "Revit Add-in"),
                 IconPath = Get(args, 4),
                 BackgroundImagePath = Get(args, 5),
+                IncludeSymbols = ParseFlag(Get(args, 9)),
             };
 
             // Read once and reuse: the assembly supplies both the default version and the entry point.
@@ -282,6 +287,14 @@ namespace QuickMsiBuilder.CLI
             return string.Equals(value, "Application", StringComparison.OrdinalIgnoreCase)
                 ? RevitAddinType.Application
                 : RevitAddinType.Command;
+        }
+
+        /// <summary>"true", "1" or "yes" (any case); anything else, including nothing, is false.</summary>
+        public static bool ParseFlag(string value)
+        {
+            return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(value, "yes", StringComparison.OrdinalIgnoreCase)
+                   || value == "1";
         }
 
         private static string Get(string[] args, int index)
