@@ -1,4 +1,6 @@
 # Changelog
+- 2026-12-25 **1.6.5**
+  - Fix Faceless mode not loading commands with `TransactionMode.Manual` on first launch [#80](https://github.com/chuongmep/RevitAddInManager/pull/80)
 - 2026-06-12 **1.6.4**
   - Fix scrollbar drag not working when mouse capture is active.
   - Fix Debug/Trace output not showing in DockPanel when it is opened before Add-in Manager.
