@@ -24,7 +24,13 @@ public class AddInManagerFaceless : IExternalCommand
 {
     public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
     {
-        return AddinManagerBase.Instance.ExecuteCommand(commandData, ref message, elements, true);
+        var manager = AddinManagerBase.Instance;
+        if (manager.ActiveCmd is null)
+        {
+            return new AddInManagerManual().Execute(commandData, ref message, elements);
+        }
+
+        return manager.ExecuteCommand(commandData, ref message, elements, true);
     }
 }
 
