@@ -424,6 +424,7 @@ namespace QuickMsiBuilder.UI
             }
 
             if (!ConfirmRevitAssemblies()) return;
+            if (!ConfirmOverlappingReleases(revitYears)) return;
             if (!ConfirmOptionalFile(txtIconPath.Text, "icon")) return;
             if (!ConfirmOptionalFile(txtBgPath.Text, "background image")) return;
 
@@ -500,6 +501,32 @@ namespace QuickMsiBuilder.UI
                 + string.Join(Environment.NewLine, found.ToArray())
                 + Environment.NewLine + Environment.NewLine
                 + "Set Copy Local to False for them and rebuild, or continue to package them anyway.",
+                Title, MessageBoxButton.OKCancel, MessageBoxImage.Warning);
+
+            return answer == MessageBoxResult.OK;
+        }
+
+        /// <summary>
+        /// Each set of Revit years is its own MSI product. A package whose years overlap an earlier
+        /// one's (2025-2026 then 2025-2027) installs beside it into the shared year folder, and
+        /// uninstalling either removes that year's files, so ask before building one.
+        /// </summary>
+        private bool ConfirmOverlappingReleases(string revitYears)
+        {
+            var years = revitYears.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+            var overlapping = _historyStore.FindOverlapping(Path.GetFileNameWithoutExtension(_dllPath), years);
+            if (overlapping.Count == 0) return true;
+
+            var answer = MessageBox.Show(this,
+                "Earlier packages of this add-in cover some of the same Revit versions:"
+                + Environment.NewLine + Environment.NewLine
+                + string.Join(Environment.NewLine, overlapping.Select(entry => entry.DisplayName).ToArray())
+                + Environment.NewLine + Environment.NewLine
+                + "This package will be a separate product. Installed together, uninstalling either one "
+                + "removes the files of the versions they share. Build the same set of versions to upgrade "
+                + "in place, or uninstall the earlier package first."
+                + Environment.NewLine + Environment.NewLine
+                + "Build anyway?",
                 Title, MessageBoxButton.OKCancel, MessageBoxImage.Warning);
 
             return answer == MessageBoxResult.OK;

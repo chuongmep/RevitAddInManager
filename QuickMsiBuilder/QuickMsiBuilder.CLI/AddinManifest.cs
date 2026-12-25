@@ -115,6 +115,29 @@ namespace QuickMsiBuilder.CLI
         }
 
         /// <summary>
+        /// MSI UpgradeCode for one add-in and one set of Revit releases. Rebuilding the same set
+        /// upgrades in place; a different set is a separate product. Keying on the name alone made
+        /// a 2027 package (often a different .NET build of the DLL) silently uninstall an installed
+        /// 2025-2026 package of the same add-in through the major upgrade.
+        /// </summary>
+        public static Guid CreateUpgradeCode(string assemblyName, IEnumerable<string> revitYears)
+        {
+            if (assemblyName == null) throw new ArgumentNullException("assemblyName");
+            if (revitYears == null) throw new ArgumentNullException("revitYears");
+
+            var years = revitYears
+                .Where(year => !string.IsNullOrWhiteSpace(year))
+                .Select(year => year.Trim())
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(year => year, StringComparer.Ordinal)
+                .ToArray();
+
+            if (years.Length == 0) throw new ArgumentException("At least one Revit year is required.", "revitYears");
+
+            return CreateDeterministicGuid(assemblyName + "|" + string.Join(",", years));
+        }
+
+        /// <summary>
         /// Path Revit resolves relative to the .addin file: "MyAddin\MyAddin.dll".
         /// </summary>
         public static string AssemblyRelativePath(string assemblyName)

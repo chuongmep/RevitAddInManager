@@ -150,6 +150,38 @@ namespace QuickMsiBuilder.CLI
         }
 
         /// <summary>
+        /// Earlier releases of the same add-in (by assembly name, whatever folder it was built
+        /// from) for a different but overlapping set of Revit years, newest first. Such a package
+        /// is a separate MSI product writing to the same year folders, so installing both lets
+        /// either uninstall remove the shared year's files.
+        /// </summary>
+        public List<BuildHistoryEntry> FindOverlapping(string assemblyName, IEnumerable<string> revitYears)
+        {
+            if (string.IsNullOrEmpty(assemblyName) || revitYears == null) return new List<BuildHistoryEntry>();
+
+            var target = new HashSet<string>(revitYears.Select(year => year.Trim()), StringComparer.Ordinal);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+
+            return Load().Entries
+                .Where(entry => string.Equals(entry.AssemblyName, assemblyName, StringComparison.OrdinalIgnoreCase))
+                .Where(entry =>
+                {
+                    var years = ParseYears(entry.RevitYears);
+                    return years.Overlaps(target) && !years.SetEquals(target);
+                })
+                // One line per distinct year set is enough for a warning.
+                .Where(entry => seen.Add(string.Join(",", ParseYears(entry.RevitYears).OrderBy(y => y, StringComparer.Ordinal).ToArray())))
+                .ToList();
+        }
+
+        private static HashSet<string> ParseYears(string text)
+        {
+            return new HashSet<string>(
+                (text ?? string.Empty).Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries),
+                StringComparer.Ordinal);
+        }
+
+        /// <summary>
         /// Callers hand over paths in whatever shape they have them (forward slashes, relative
         /// segments), so both sides of the lookup go through the same normalisation.
         /// </summary>

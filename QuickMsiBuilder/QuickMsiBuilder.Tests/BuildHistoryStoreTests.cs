@@ -169,6 +169,35 @@ namespace QuickMsiBuilder.Tests
         }
 
         [Fact]
+        public void FindOverlapping_ReturnsOnlyDifferentButOverlappingYearSets()
+        {
+            _store.Record(CreateOptions("Contoso", "1.0.0", "2025,2026"), "a.msi", DateTime.UtcNow);
+            _store.Record(CreateOptions("Contoso", "1.1.0", "2027"), "b.msi", DateTime.UtcNow);
+            _store.Record(CreateOptions("Contoso", "1.2.0", "2026,2025"), "c.msi", DateTime.UtcNow);
+            _store.Record(CreateOptions("Other", "1.0.0", "2025"), "d.msi", DateTime.UtcNow);
+
+            // Same set (2025,2026) is an in-place upgrade, 2027 does not overlap, Other is another add-in.
+            Assert.Empty(_store.FindOverlapping("Contoso", new[] { "2026", "2025" }));
+            Assert.Empty(_store.FindOverlapping("Contoso", new[] { "2024" }));
+
+            var overlapping = _store.FindOverlapping("contoso", new[] { "2025", "2027" });
+
+            // 2025-2026 recorded twice, reported once; 2027 alone also overlaps.
+            Assert.Equal(2, overlapping.Count);
+            Assert.Contains(overlapping, entry => entry.RevitYears == "2027");
+            Assert.Contains(overlapping, entry => entry.RevitYears == "2025, 2026");
+        }
+
+        [Fact]
+        public void FindOverlapping_WithMissingInput_ReturnsEmpty()
+        {
+            _store.Record(CreateOptions("Contoso", "1.0.0", "2025"), "a.msi", DateTime.UtcNow);
+
+            Assert.Empty(_store.FindOverlapping(null, new[] { "2025" }));
+            Assert.Empty(_store.FindOverlapping("Contoso", null));
+        }
+
+        [Fact]
         public void DisplayName_ShowsVersionYearAndDate()
         {
             var entry = new BuildHistoryEntry

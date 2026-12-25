@@ -151,9 +151,10 @@ namespace QuickMsiBuilder.CLI
                     CreatePayload(assemblyName, assemblyDir, outputDir)))
                 .ToArray();
 
-            // The upgrade code is tied to the add-in only: re-running the builder with a different
-            // set of years upgrades the existing install instead of stacking a second product.
-            var upgradeCode = AddinManifest.CreateDeterministicGuid(assemblyName);
+            // The upgrade code is tied to the add-in and its set of years: rebuilding the same set
+            // upgrades in place, while a package for other years installs beside it instead of
+            // removing it (each year usually ships its own .NET build of the DLL).
+            var upgradeCode = AddinManifest.CreateUpgradeCode(assemblyName, options.RevitYears);
 
             var project = new Project
             {

@@ -106,6 +106,35 @@ namespace QuickMsiBuilder.Tests
         }
 
         [Fact]
+        public void CreateUpgradeCode_IsStableForTheSameYearSet()
+        {
+            var first = AddinManifest.CreateUpgradeCode("Contoso.Revit", new[] { "2025", "2026" });
+            var second = AddinManifest.CreateUpgradeCode("Contoso.Revit", new[] { "2026", " 2025", "2025" });
+
+            Assert.Equal(first, second);
+        }
+
+        [Fact]
+        public void CreateUpgradeCode_DiffersPerYearSetAndAssembly()
+        {
+            var r2025To2026 = AddinManifest.CreateUpgradeCode("Contoso.Revit", new[] { "2025", "2026" });
+            var r2027 = AddinManifest.CreateUpgradeCode("Contoso.Revit", new[] { "2027" });
+            var other = AddinManifest.CreateUpgradeCode("Fabrikam.Revit", new[] { "2027" });
+
+            // A 2027 package must not major-upgrade (uninstall) the 2025-2026 one.
+            Assert.NotEqual(r2025To2026, r2027);
+            Assert.NotEqual(r2027, other);
+            Assert.NotEqual(AddinManifest.CreateDeterministicGuid("Contoso.Revit"), r2027);
+        }
+
+        [Fact]
+        public void CreateUpgradeCode_RequiresAYear()
+        {
+            Assert.Throws<ArgumentException>(() => AddinManifest.CreateUpgradeCode("Contoso.Revit", new[] { " " }));
+            Assert.Throws<ArgumentNullException>(() => AddinManifest.CreateUpgradeCode("Contoso.Revit", null));
+        }
+
+        [Fact]
         public void Create_WithEmptyClassName_FallsBackToAssemblyCommand()
         {
             var document = AddinManifest.Create("Contoso.Revit",
