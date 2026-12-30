@@ -1,4 +1,7 @@
 # Changelog
+- 2026-12-30 **1.6.6**
+  - Add stable automation ids for the main window controls to support UI Automation and AI tools [#82](https://github.com/chuongmep/RevitAddInManager/pull/82) [#83](https://github.com/chuongmep/RevitAddInManager/pull/83)
+  - Show the real name of each command and application in the tree to accessibility tools [#83](https://github.com/chuongmep/RevitAddInManager/pull/83)
 - 2026-12-25 **1.6.5**
   - Fix Faceless mode not loading commands with `TransactionMode.Manual` on first launch [#80](https://github.com/chuongmep/RevitAddInManager/pull/80)
 - 2026-06-12 **1.6.4**
