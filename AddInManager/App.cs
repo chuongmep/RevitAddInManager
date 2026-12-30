@@ -59,12 +59,12 @@ public class App : IExternalApplication
         var pulldownButton = (PulldownButton)ribbonPanel.AddItem(pulldownButtonData);
         pulldownButton.Image = ToImageSource(Resource.dev1, ImageType.Small);
         pulldownButton.LargeImage = ToImageSource(Resource.dev1, ImageType.Large);
-        AddPushButton(pulldownButton, typeof(AddInManagerManual), "Add-In Manager(Manual Mode)", "AddInManager.Manual");
-        AddPushButton(pulldownButton, typeof(AddInManagerFaceless), "Add-In Manager(Manual Mode,Faceless)", "AddInManager.Faceless");
-        AddPushButton(pulldownButton, typeof(AddInManagerReadOnly), "Add-In Manager(Read Only Mode)", "AddInManager.ReadOnly");
-        AddPushButton(pulldownButton, typeof(DockableCommand), "Show/Hide Panel(Debug-Trace-Events)", "AddInManager.ToggleDebugPanel");
-        AddPushButtonBipChecker(pulldownButton, typeof(BipCheckerCommand), "Bip Checker", "AddInManager.BipChecker");
-        AddPushButtonBipChecker(pulldownButton, typeof(CompareTwoEleCommand), "Compare\nTwo Element(Compact)", "AddInManager.CompareTwoElements");
+        AddPushButton(pulldownButton, typeof(AddInManagerManual), "Add-In Manager(Manual Mode)");
+        AddPushButton(pulldownButton, typeof(AddInManagerFaceless), "Add-In Manager(Manual Mode,Faceless)");
+        AddPushButton(pulldownButton, typeof(AddInManagerReadOnly), "Add-In Manager(Read Only Mode)");
+        AddPushButton(pulldownButton, typeof(DockableCommand), "Show/Hide Panel(Debug-Trace-Events)");
+        AddPushButtonBipChecker(pulldownButton, typeof(BipCheckerCommand), "Bip Checker");
+        AddPushButtonBipChecker(pulldownButton, typeof(CompareTwoEleCommand), "Compare\nTwo Element(Compact)");
         var tab = ComponentManager.Ribbon.FindTab("Modify");
         if (tab != null)
         {
@@ -81,15 +81,15 @@ public class App : IExternalApplication
         return RibbonPanelField.GetValue(panel) as Autodesk.Windows.RibbonPanel;
     }
 
-    private static void AddPushButton(PulldownButton pullDownButton, Type command, string buttonText, string id)
+    private static void AddPushButton(PulldownButton pullDownButton, Type command, string buttonText)
     {
-        var buttonData = new PushButtonData(id, buttonText, Assembly.GetAssembly(command).Location, command.FullName);
+        var buttonData = new PushButtonData(command.FullName, buttonText, Assembly.GetAssembly(command).Location, command.FullName);
         buttonData.AvailabilityClassName = typeof(AddinManagerCommandAvail).FullName;
         pullDownButton.AddPushButton(buttonData);
     }
-    private static void AddPushButtonBipChecker(PulldownButton pullDownButton, Type command, string buttonText, string id)
+    private static void AddPushButtonBipChecker(PulldownButton pullDownButton, Type command, string buttonText)
     {
-        var buttonData = new PushButtonData(id, buttonText, Assembly.GetAssembly(command).Location, command.FullName);
+        var buttonData = new PushButtonData(command.FullName, buttonText, Assembly.GetAssembly(command).Location, command.FullName);
         buttonData.AvailabilityClassName = typeof(BipCheckerCommandAvail).FullName;
         buttonData.ToolTip = "Check Built-in Parameter of the Element";
         pullDownButton.AddPushButton(buttonData);
